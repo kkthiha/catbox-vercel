@@ -56,6 +56,26 @@ function parseMultipart(req) {
   });
 }
 
+async function postToCatbox(formData) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+
+  try {
+    const res = await fetch(CATBOX_API, {
+      method: "POST",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "*/*"
+      },
+      body: formData,
+      signal: controller.signal
+    });
+    return res;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -108,11 +128,7 @@ module.exports = async (req, res) => {
       delForm.append("userhash", USERHASH);
       delForm.append("files", targetFile);
 
-      const catboxRes = await fetch(CATBOX_API, {
-        method: "POST",
-        body: delForm
-      });
-
+      const catboxRes = await postToCatbox(delForm);
       const text = await catboxRes.text();
       return res.status(catboxRes.status).send(text);
     }
@@ -132,16 +148,12 @@ module.exports = async (req, res) => {
     const blob = new Blob([fileBuffer], { type: uploadMimeType || "audio/mpeg" });
     upForm.append("fileToUpload", blob, uploadFileName || "song.mp3");
 
-    const catboxRes = await fetch(CATBOX_API, {
-      method: "POST",
-      body: upForm
-    });
-
+    const catboxRes = await postToCatbox(upForm);
     const text = (await catboxRes.text()).trim();
     return res.status(catboxRes.status).send(text);
   } catch (err) {
-    const causeCode = err && err.cause && err.cause.code ? ` (${err.cause.code})` : "";
-    const causeMsg = err && err.cause && err.cause.message ? ` - ${err.cause.message}` : "";
+    const causeCode = err && err.cause && err.cause.code ? ` [${err.cause.code}]` : "";
+    const causeMsg = err && err.cause && err.cause.message ? ` (${err.cause.message})` : "";
     return res.status(500).send("Relay Error: " + err.message + causeCode + causeMsg);
   }
 };
