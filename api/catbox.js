@@ -140,6 +140,8 @@ module.exports = async (req, res) => {
     const text = (await catboxRes.text()).trim();
     return res.status(catboxRes.status).send(text);
   } catch (err) {
-    return res.status(500).send("Relay Error: " + err.message);
+    const causeCode = err && err.cause && err.cause.code ? ` (${err.cause.code})` : "";
+    const causeMsg = err && err.cause && err.cause.message ? ` - ${err.cause.message}` : "";
+    return res.status(500).send("Relay Error: " + err.message + causeCode + causeMsg);
   }
 };
